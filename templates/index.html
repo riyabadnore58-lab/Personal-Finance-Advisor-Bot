@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Finance Advisor</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7f2;color:#24352d;font-family:Arial,sans-serif}
+header{text-align:center;padding:35px 15px}
+header h1{color:#527b62;margin-bottom:8px}
+header p{color:#718078}
+.container{max-width:850px;margin:15px auto 50px;padding:20px}
+.card{background:white;padding:25px;border-radius:18px;margin-bottom:20px;box-shadow:0 8px 25px #24352d12}
+h2{color:#365b45;margin-top:0}
+label{display:block;font-weight:bold;margin:14px 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #dce5dc;border-radius:9px;font-size:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{background:#527b62;color:white;border:0;padding:14px;border-radius:10px;width:100%;font-size:16px;font-weight:bold;margin-top:20px;cursor:pointer}
+button:hover{background:#365b45}
+#results{display:none}
+.result-item{padding:12px;background:#e7f0e8;border-radius:10px;margin:10px 0}
+#status{margin-top:15px;color:#527b62}
+ul{line-height:1.8}
+@media(max-width:550px){.grid{grid-template-columns:1fr}.container{padding:12px}}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🌿 Personal Finance Advisor</h1>
+<p>Plan your budget. Understand your spending. Grow your savings.</p>
+</header>
+
+<div class="container">
+<section class="card">
+<h2>My Monthly Budget</h2>
+<form id="financeForm">
+
+<label>Monthly Income (₹)</label>
+<input type="number" id="income" min="1" required placeholder="Enter your income">
+
+<h3>Monthly Expenses</h3>
+<div class="grid">
+<div><label>Rent (₹)</label><input type="number" id="rent" min="0" value="0"></div>
+<div><label>Food (₹)</label><input type="number" id="food" min="0" value="0"></div>
+<div><label>Transport (₹)</label><input type="number" id="transport" min="0" value="0"></div>
+<div><label>Dining (₹)</label><input type="number" id="dining" min="0" value="0"></div>
+<div><label>Entertainment (₹)</label><input type="number" id="entertainment" min="0" value="0"></div>
+<div><label>Utilities (₹)</label><input type="number" id="utilities" min="0" value="0"></div>
+<div><label>Current Savings (₹)</label><input type="number" id="savings" min="0" value="0"></div>
+</div>
+
+<label>Financial Goal</label>
+<select id="goal">
+<option value="emergency_fund">Emergency Fund</option>
+<option value="vacation">Vacation</option>
+<option value="gadget">Buy a Gadget</option>
+<option value="investment">Long-term Investing</option>
+</select>
+
+<button type="submit" id="submitButton">Analyse My Finances ✨</button>
+<p id="status" role="status"></p>
+</form>
+</section>
+
+<section class="card" id="results">
+<h2>Your Financial Report 📊</h2>
+<div id="summary" class="result-item"></div>
+<h3>Spending Analysis</h3>
+<div id="analysis"></div>
+<h3>Personalized Suggestions</h3>
+<ul id="suggestions"></ul>
+</section>
+</div>
+
+<script>
+document.getElementById("financeForm").addEventListener("submit", async function(event) {
+event.preventDefault();
+
+const status = document.getElementById("status");
+const button = document.getElementById("submitButton");
+
+const income = Number(document.getElementById("income").value);
+const categories = ["rent","food","transport","dining","entertainment","utilities","savings"];
+const expenses = {};
+
+for (const category of categories) {
+    expenses[category] = Number(document.getElementById(category).value || 0);
+    if (!Number.isFinite(expenses[category]) || expenses[category] < 0) {
+        status.textContent = "Please enter valid expense amounts.";
+        return;
+    }
+}
+
+if (!Number.isFinite(income) || income <= 0) {
+    status.textContent = "Please enter a valid monthly income.";
+    return;
+}
+
+button.disabled = true;
+status.textContent = "Analysing your finances...";
+
+try {
+    const response = await fetch("/analyse", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({
+            income: income,
+            expenses: expenses,
+            goal: document.getElementById("goal").value
+        })
+    });
+
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+        throw new Error(data.error || "Unable to analyse your finances.");
+    }
+
+    document.getElementById("summary").textContent = data.summary || "";
+
+    const analysis = document.getElementById("analysis");
+    analysis.replaceChildren();
+
+    (data.analysis || []).forEach(item => {
+        const div = document.createElement("div");
+        div.className = "result-item";
+        const title = document.createElement("strong");
+        title.textContent = item.category + ": ₹" + item.spent;
+        const tip = document.createElement("p");
+        tip.textContent = item.tip || "";
+        div.append(title, tip);
+        analysis.appendChild(div);
+    });
+
+    const suggestions = document.getElementById("suggestions");
+    suggestions.replaceChildren();
+
+    (data.suggestions || []).forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        suggestions.appendChild(li);
+    });
+
+    document.getElementById("results").style.display = "block";
+    status.textContent = "Your financial report is ready!";
+
+} catch(error) {
+    status.textContent = error.message;
+} finally {
+    button.disabled = false;
+}
+});
+</script>
+</body>
+</html>
